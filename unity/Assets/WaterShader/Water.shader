@@ -195,7 +195,10 @@ Shader "WaterShader/Water"
                 float3 col = lerp(refraction, reflection, fresnel) + sun * glint;
 
                 // --- foam: shallow water at the shore and folding crests, broken up by the foam pattern
-                float shallow = saturate(1 - max(sceneEye - waterEye, 0) / max(_ShoreFoam, 0.01));
+                // only where the scene is behind the water: at the edges of things in front of it (dock planks,
+                // posts) the depth texture can disagree with what's drawn by a pixel, which read as zero depth: a rim
+                float below = sceneEye - waterEye;
+                float shallow = below > -0.02 ? saturate(1 - max(below, 0) / max(_ShoreFoam, 0.01)) * saturate(_ShoreFoam * 50) : 0;
                 float crestFoam = saturate((_CrestFoamStart - J) * 3) * _CrestFoam;
                 float2 fuv = i.grid / _FoamScale;
                 float pattern = (tex2D(_FoamTex, fuv + wind * t * 0.04).r + tex2D(_FoamTex, fuv * 2.7 - wind * t * 0.07).g) * 0.5;
