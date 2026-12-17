@@ -70,6 +70,7 @@ Shader "WaterShader/Water"
             float _SunGloss, _SunIntensity, _SSS, _DisplaceScale, _FollowCamera, _GridSnap;
             float _DetailScale, _DetailStrength, _RippleSpeed, _FoamScale, _ShoreFoam, _CrestFoam, _CrestFoamStart;
             sampler2D _NormalTex, _FoamTex, _ReflectionTex, _WaterGrab;
+            float4 _ReflectionTex_TexelSize;
             samplerCUBE _SkyCube;
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
 
@@ -170,7 +171,15 @@ Shader "WaterShader/Water"
                 // the waves bend the reflection by a distance in the world (not a fraction of the screen, which far
                 // away is metres: it pulled the sky above the waterline in the reflection onto the shore of distant cliffs)
                 float2 bend = N.xz * _ReflectionDistort * 0.5 * float2(unity_CameraProjection._m00, unity_CameraProjection._m11) / max(i.screen.w, 0.5);
-                float3 planar = tex2D(_ReflectionTex, suv + bend).rgb;
+                // The reflection is rendered at a fraction of the screen's resolution. Where something stands in the
+                // water, its mirror image starts at the waterline and above that the reflection holds sky (what's under
+                // the water isn't rendered), so a coarse texel there blends rock with sky: a pale line at the shore.
+                // Look 1.5 texels further into the mirror image, i.e. towards where world "down" points on screen.
+                float4 downClip = mul(UNITY_MATRIX_VP, float4(i.world - float3(0, 1, 0), 1));
+                float2 down = downClip.xy / downClip.w * float2(0.5, 0.5 * _ProjectionParams.x) + 0.5 - suv;
+                down = down / max(length(down), 1e-5);
+                float2 intoMirror = down * _ReflectionTex_TexelSize.xy * 1.5;
+                float3 planar = tex2D(_ReflectionTex, suv + bend + intoMirror).rgb;
                 float3 reflection = lerp(sky, planar, _PlanarAmount) * _ReflectionStrength;
 
                 // --- refraction: the scene behind, bent by the normal, absorbed along the path through the water
@@ -192,8 +201,11 @@ Shader "WaterShader/Water"
                 float through = pow(saturate(dot(V, -L) * 0.6 + 0.4 + N.y * 0.0), 4) * crest * (1 - NdotV * 0.5);
                 refraction += _ScatterColor.rgb * sun * through * _SSS;
                 float3 H = normalize(L + V);
+                // far away a pixel covers many wave facets: the highlight widens (no sparkle), and dims as it widens,
+                // keeping its energy (normalised Blinn-Phong); at full brightness it lit far water in every direction,
+                // a pale band along the horizon and under distant cliffs
                 float gloss = _SunGloss / (1 + footprint * 8);
-                float glint = pow(saturate(dot(N, H)), gloss) * _SunIntensity * saturate(L.y * 4);
+                float glint = pow(saturate(dot(N, H)), gloss) * (gloss + 8) / (_SunGloss + 8) * _SunIntensity * saturate(L.y * 4);
 
                 float3 col = lerp(refraction, reflection, fresnel) + sun * glint;
 
