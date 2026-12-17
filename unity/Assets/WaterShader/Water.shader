@@ -19,7 +19,7 @@ Shader "WaterShader/Water"
         _Refraction ("Refraction", Range(0, 0.2)) = 0.04
         _ReflectionStrength ("Reflection", Range(0, 1.5)) = 1
         _PlanarAmount ("Planar reflection", Range(0, 1)) = 0
-        _ReflectionDistort ("Reflection distortion", Range(0, 0.3)) = 0.05
+        _ReflectionDistort ("Reflection distortion (m)", Range(0, 2)) = 0.4
         _SunGloss ("Sun gloss", Range(16, 4096)) = 1200
         _SunIntensity ("Sun glint", Range(0, 20)) = 5
         _SSS ("Crest glow", Range(0, 3)) = 0.8
@@ -167,7 +167,10 @@ Shader "WaterShader/Water"
                 R.y = abs(R.y);
                 float3 sky = texCUBElod(_SkyCube, float4(R, saturate(footprint) * 4)).rgb;
                 float2 suv = i.screen.xy / i.screen.w;
-                float3 planar = tex2D(_ReflectionTex, suv + N.xz * _ReflectionDistort).rgb;
+                // the waves bend the reflection by a distance in the world (not a fraction of the screen, which far
+                // away is metres: it pulled the sky above the waterline in the reflection onto the shore of distant cliffs)
+                float2 bend = N.xz * _ReflectionDistort * 0.5 * float2(unity_CameraProjection._m00, unity_CameraProjection._m11) / max(i.screen.w, 0.5);
+                float3 planar = tex2D(_ReflectionTex, suv + bend).rgb;
                 float3 reflection = lerp(sky, planar, _PlanarAmount) * _ReflectionStrength;
 
                 // --- refraction: the scene behind, bent by the normal, absorbed along the path through the water

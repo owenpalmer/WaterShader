@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -15,8 +16,16 @@ internal static class Reflection
     private static RenderTexture target;
     private static bool rendering;
 
-    /// <summary>Render <paramref name="source"/>'s view mirrored in y = <paramref name="level"/>; null if it can't.</summary>
-    internal static RenderTexture Render(Camera source, float level, int hideMask, float resolution)
+    private static readonly List<Renderer> hidden = new();
+
+    /// <summary>
+    /// Render <paramref name="source"/>'s view mirrored in y = <paramref name="level"/>, without the
+    /// <paramref name="water"/> renderers (switched off just for this render: hiding their layer instead would hide
+    /// everything else on it, and the sea is on the Default layer with the islands); null if it can't. Geometry down to
+    /// <paramref name="below"/> metres under the water stays in: where a wave rises against a cliff, or bends the
+    /// reflection upwards, the reflection then shows the cliff carrying on, not the sky past its waterline.
+    /// </summary>
+    internal static RenderTexture Render(Camera source, float level, float below, IEnumerable<Renderer> water, float resolution)
     {
         if (rendering || source.transform.position.y < level) return null;
         if (Camera == null)
@@ -34,7 +43,7 @@ internal static class Reflection
 
         Camera.CopyFrom(source);
         Camera.targetTexture = target;
-        Camera.cullingMask = source.cullingMask & ~hideMask;
+        Camera.cullingMask = source.cullingMask;
         Camera.depthTextureMode = DepthTextureMode.None;
         Camera.allowHDR = false;
         Camera.allowMSAA = false;
@@ -47,13 +56,22 @@ internal static class Reflection
         Camera.transform.position = mirror.MultiplyPoint(source.transform.position);
         Vector3 e = source.transform.eulerAngles;
         Camera.transform.eulerAngles = new Vector3(-e.x, e.y, e.z);
-        Camera.projectionMatrix = source.CalculateObliqueMatrix(PlaneInCamera(Camera, level, 0.05f));
+        Camera.projectionMatrix = source.CalculateObliqueMatrix(PlaneInCamera(Camera, level, -below));
 
         rendering = true;
+        hidden.Clear();
+        foreach (Renderer r in water)
+            if (r != null && r.enabled) { r.enabled = false; hidden.Add(r); }
         bool inverted = GL.invertCulling;
         GL.invertCulling = !inverted;
         try { Camera.Render(); }
-        finally { GL.invertCulling = inverted; rendering = false; }
+        finally
+        {
+            GL.invertCulling = inverted;
+            foreach (Renderer r in hidden) if (r != null) r.enabled = true;
+            hidden.Clear();
+            rendering = false;
+        }
         return target;
     }
 

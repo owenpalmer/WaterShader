@@ -200,10 +200,17 @@ public static class Water
         if (sea == null || cam.cameraType != CameraType.Game || (cam.cullingMask & waterMask) == 0) return;
         cam.depthTextureMode |= DepthTextureMode.Depth;
         RenderTexture reflection = Settings.Reflections.Value
-            ? Reflection.Render(cam, seaLevel, waterMask, Settings.ReflectionResolution.Value)
+            ? Reflection.Render(cam, seaLevel, Settings.WaveReach() + 0.3f, WaterRenderers(), Settings.ReflectionResolution.Value)
             : null;
         sea.SetFloat("_PlanarAmount", reflection != null ? 1 : 0);
         if (reflection != null) sea.SetTexture("_ReflectionTex", reflection);
+    }
+
+    /// <summary>Everything drawn with our water: the ocean and the ponds.</summary>
+    private static IEnumerable<Renderer> WaterRenderers()
+    {
+        if (ocean != null) yield return ocean.GetComponent<MeshRenderer>();
+        foreach (var kv in swapped) yield return kv.Key;
     }
 
     private static Shader LoadShader(out string problem)

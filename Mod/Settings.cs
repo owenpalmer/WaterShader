@@ -81,6 +81,14 @@ internal static class Settings
         if (file != null) file.SaveOnConfigSet = true;
     }
 
+    /// <summary>How far the sea's surface can rise above its rest level: every wave's height added up (m).</summary>
+    internal static float WaveReach()
+    {
+        float reach = 0;
+        for (int i = 0; i < Waves.Count; i++) reach += seaB[i].x;
+        return reach;
+    }
+
     /// <summary>Settings into the materials: the wave sets and every slider.</summary>
     internal static void Push(Material sea, IEnumerable<Material> ponds)
     {
