@@ -47,17 +47,8 @@ support) and Unity Hub in `tools/unityhub`, signed in with a Personal licence. U
 licence in a windowed editor, so the first run opens one on `unity/` as a build server and leaves it open
 (minimise it); later builds take seconds. `./build-bundle.sh --stop` closes it.
 
-Setting up the editor on a new Ubuntu (what was needed here):
-- The editor: `LinuxEditorInstaller/Unity.tar.xz` from Unity's download archive (changeset 4016570cf34f). Windows
-  support is the macOS package `UnitySetup-Windows-Mono-Support-for-Editor-2021.3.16f1.pkg`: its `Payload` (gzip +
-  cpio) goes into `Editor/Data/PlaybackEngines/WindowsStandaloneSupport`.
-- `libxml2.so.2` (only the FBX importer uses it): a link to the system's `libxml2.so.16` in `Editor/`.
-- The bundled .NET 5 finds no usable OpenSSL on Ubuntu 22.04+, so the C# compiler aborts: `Editor/Data/NetCoreRuntime/dotnet`
-  is a script running the workspace's .NET (`tools/dotnet`) with `DOTNET_ROLL_FORWARD=Major`, without csc's
-  `/shared` compiler server; the original is `dotnet.net5`.
-- The build backend never exits after compiling scripts when it gets `--stdin-canary` (the editor hangs at
-  "Initial Asset Database Refresh", a known Linux issue): `Editor/Data/bee_backend` is a script dropping that flag
-  and running `bee_backend_real`.
+Setting up the editor on a new Ubuntu (downloads, the fixes it needed, the licence): see
+[UNITY-LINUX.md](UNITY-LINUX.md).
 
 ## Code
 
