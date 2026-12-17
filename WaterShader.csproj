@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>WaterShader</AssemblyName>
+    <RootNamespace>SoDMods.WaterShader</RootNamespace>
+    <Version>0.1.0</Version>
+    <Description>Realistic water: real waves, reflections, clear shallows and foam on the game's seas and ponds</Description>
+  </PropertyGroup>
+
+  <!-- unity/ is the Unity project that compiles the shader (build-bundle.sh); its editor scripts aren't plugin code -->
+  <ItemGroup>
+    <Compile Remove="unity/**" />
+    <None Remove="unity/**" />
+  </ItemGroup>
+
+  <!-- The compiled shader (an AssetBundle made by build-bundle.sh) travels inside the DLL -->
+  <ItemGroup>
+    <EmbeddedResource Include="bundle/watershader" LogicalName="watershader" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(GameManaged)/UnityEngine.AssetBundleModule.dll" Private="false" />
+    <Reference Include="UnityEngine.IMGUIModule" HintPath="$(GameManaged)/UnityEngine.IMGUIModule.dll" Private="false" />
+    <Reference Include="UnityEngine.TextRenderingModule" HintPath="$(GameManaged)/UnityEngine.TextRenderingModule.dll" Private="false" />
+  </ItemGroup>
+</Project>
