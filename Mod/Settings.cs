@@ -31,23 +31,23 @@ internal static class Settings
         file = cfg;
         cfg.SaveOnConfigSet = false;
         Look.Clear();
-        WaveHeight = Range(cfg, "Waves", "Wave height", 0.12f, 0f, 3f, "How tall the swell is (1: the longest waves are about a metre high)");
-        SwellLength = Range(cfg, "Waves", "Swell length", 60f, 10f, 150f, "Length of the longest waves, crest to crest (metres)");
+        WaveHeight = Range(cfg, "Waves", "Wave height", 0.31f, 0f, 3f, "How tall the swell is (1: the longest waves are about a metre high)");
+        SwellLength = Range(cfg, "Waves", "Swell length", 30f, 10f, 150f, "Length of the longest waves, crest to crest (metres)");
         Choppiness = Range(cfg, "Waves", "Choppiness", 0.35f, 0f, 1.5f, "How sharp the crests are (above 1 they start to fold and foam)");
-        WindDirection = Range(cfg, "Waves", "Wind direction", 40f, 0f, 360f, "Where the waves come from, in degrees (0: north)");
-        Ripples = Range(cfg, "Waves", "Ripples", 0.3f, 0f, 2f, "Small wind ripples on top of the waves");
-        Brightness = Range(cfg, "Look", "Brightness", 1f, 0.3f, 2.5f, "How light the deep water is");
-        Hue = Range(cfg, "Look", "Blue to green", 0.25f, 0f, 1f, "Colour of deep water: 0 blue, 1 green");
-        Clarity = Range(cfg, "Look", "Clarity", 1f, 0.1f, 4f, "How far you can see into the water");
-        Refraction = Range(cfg, "Look", "Refraction", 0.04f, 0f, 0.15f, "How much the waves bend what's below");
+        WindDirection = Range(cfg, "Waves", "Wind direction", 175f, 0f, 360f, "Where the waves come from, in degrees (0: north)");
+        Ripples = Range(cfg, "Waves", "Ripples", 0.27f, 0f, 2f, "Small wind ripples on top of the waves");
+        Brightness = Range(cfg, "Look", "Brightness", 1.63f, 0.3f, 2.5f, "How light the deep water is");
+        Hue = Range(cfg, "Look", "Blue to green", 0.43f, 0f, 1f, "Colour of deep water: 0 blue, 1 green");
+        Clarity = Range(cfg, "Look", "Clarity", 0.49f, 0.1f, 4f, "How far you can see into the water");
+        Refraction = Range(cfg, "Look", "Refraction", 0.093f, 0f, 0.15f, "How much the waves bend what's below");
         ReflectionStrength = Range(cfg, "Look", "Reflection", 1f, 0f, 1.5f, "How strongly the water reflects (it always reflects most at low angles)");
-        SunGlint = Range(cfg, "Look", "Sun glint", 5f, 0f, 20f, "Brightness of the sun's reflection");
-        CrestGlow = Range(cfg, "Look", "Crest glow", 0.8f, 0f, 3f, "Sunlight through the wave crests when you look towards the sun");
-        ShoreFoam = Range(cfg, "Foam", "Shore foam", 0.8f, 0f, 4f, "Water shallower than this (metres) foams against the shore and rocks");
-        CrestFoam = Range(cfg, "Foam", "Crest foam", 0.6f, 0f, 2f, "Foam where crests bunch up");
+        SunGlint = Range(cfg, "Look", "Sun glint", 0.97f, 0f, 20f, "Brightness of the sun's reflection");
+        CrestGlow = Range(cfg, "Look", "Crest glow", 2f, 0f, 3f, "Sunlight through the wave crests when you look towards the sun");
+        ShoreFoam = Range(cfg, "Foam", "Shore foam", 0.08f, 0f, 4f, "Water shallower than this (metres) foams against the shore and rocks");
+        CrestFoam = Range(cfg, "Foam", "Crest foam", 0.72f, 0f, 2f, "Foam where crests bunch up");
         Reflections = cfg.Bind("Reflections", "Reflect the scene", true, "Islands, ships and dragons reflect in the sea (renders the scene a second time; off: sky only)");
         Look.Add(Reflections);
-        ReflectionResolution = Range(cfg, "Reflections", "Reflection resolution", 0.5f, 0.25f, 1f, "Of the screen's resolution");
+        ReflectionResolution = Range(cfg, "Reflections", "Reflection resolution", 0.25f, 0.25f, 1f, "Of the screen's resolution");
         PopupKey = cfg.Bind("Popup", "Water popup key", new KeyboardShortcut(KeyCode.F6), "Opens and closes the water controls over the game");
     }
 

@@ -2,11 +2,11 @@
 
 Realistic water for School of Dragons: the sea gets real waves, reflections, clear shallows and foam.
 
-- **Waves**: 12 Gerstner waves around the wind direction (60 m swell down to 1.2 m chop, deep-water speeds). The
+- **Waves**: 12 Gerstner waves around the wind direction (by default a 30 m swell down to 1.2 m chop, deep-water speeds). The
   sea is drawn on a dense grid that follows the camera (0.4 m cells near you, growing to 3 km), so the long waves
   actually move the surface; each wave fades out where the grid gets too coarse for it. Normals are computed per
   pixel from every wave, plus two drifting ripple layers.
-- **Reflection**: the scene mirrored in the sea (a second camera, half resolution by default), or the sky alone,
+- **Reflection**: the scene mirrored in the sea (a second camera, a quarter of the screen's resolution by default), or the sky alone,
   mixed by Fresnel: strong at grazing angles, weak looking straight down.
 - **Refraction and colour**: what's under the water, bent by the waves and absorbed per colour over the distance the
   light travels through the water (red first), so shallows are clear and turquoise and depth fades to deep blue.
