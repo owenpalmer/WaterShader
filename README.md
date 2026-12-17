@@ -1,6 +1,7 @@
 # WaterShader
 
-Realistic water for School of Dragons: the sea gets real waves, reflections, clear shallows and foam.
+Realistic water for School of Dragons (SoDOff), as a BepInEx mod: the sea gets real waves, reflections, clear shallows
+and foam.
 
 - **Waves**: 12 Gerstner waves around the wind direction (by default a 30 m swell down to 1.2 m chop, deep-water speeds). The
   sea is drawn on a dense grid that follows the camera (0.4 m cells near you, growing to 3 km), so the long waves
@@ -15,12 +16,35 @@ Realistic water for School of Dragons: the sea gets real waves, reflections, cle
 
 The game's water is the AQUAS asset's shader; the mod finds every renderer with an AQUAS material: the sea (flat and
 over 1 km wide) is hidden and replaced at the same height, smaller water (ponds) keeps its mesh with a calmer
-material. Switching the mod off in the Mods tab puts the game's water back.
+material. Switching the mod off in the Mods tab (with [ModSettings](https://github.com/owenpalmer/ModSettings))
+puts the game's water back.
+
+## Install
+
+You need the SoDOff School of Dragons client on Windows (or Linux with Wine).
+
+1. **BepInEx 5 (x86)**, if you don't have it yet: download `BepInEx_win_x86_5.4.23.x.zip` from
+   [BepInEx's releases](https://github.com/BepInEx/BepInEx/releases) (the **x86** one: the game is 32-bit) and unzip it
+   into the game's folder, the one with `DOMain.exe` in it. Start the game once and close it: BepInEx makes its
+   folders (`BepInEx/plugins`, `BepInEx/config`).
+   On Linux with Wine, also set the `winhttp` DLL override to "native, builtin" (`winecfg` → Libraries), or BepInEx
+   won't load.
+2. Download **`WaterShader.dll`** from this repository's [Releases](../../releases) and put it in `BepInEx/plugins/`
+   in the game's folder. It needs nothing else.
+3. Start the game. To check it loaded: `BepInEx/LogOutput.log` has `Loading [WaterShader 0.1.0]`, and later
+   `water replaced: sea: ...` once you're in a world with a sea.
+
+**Uninstall**: delete `BepInEx/plugins/WaterShader.dll`. Its settings stay in
+`BepInEx/config/sodmods.watershader.cfg`.
+
+PC only (BepInEx doesn't run on the Android client). It changes only what you see: other players see their own water.
 
 ## Settings: F6 popup and Mods tab
 
 **F6** (a setting) opens the water controls over the game: a plain Unity panel, drag it by its title; every slider
-applies while you drag, so you can watch the water change. The Mods tab shows the same settings.
+applies while you drag, so you can watch the water change. With
+[ModSettings](https://github.com/owenpalmer/ModSettings), its Mods tab shows the same settings; without it, they're in
+`BepInEx/config/sodmods.watershader.cfg`.
 
 - Waves: height, swell length (the longest waves), choppiness, wind direction, ripples.
 - Colour: brightness and blue-to-green of the deep water, clarity, refraction.
@@ -31,6 +55,14 @@ applies while you drag, so you can watch the water change. The Mods tab shows th
 The config file is written a second after the last change, not on every step of a drag.
 
 ## Building
+
+With the .NET SDK (6 or later), against your own game folder:
+
+```bash
+dotnet build -c Release -p:GameDir="C:/Games/School of Dragons" -p:BepInExDir="C:/Games/School of Dragons/BepInEx"
+```
+
+The DLL is `bin/Release/WaterShader.dll`.
 
 The shader can't be compiled by the game: it ships as an AssetBundle compiled by Unity 2021.3.16f1 (the game's
 version), embedded in the DLL. `bundle/watershader` is committed, so building the plugin needs no Unity.
@@ -58,3 +90,7 @@ Setting up the editor on a new Ubuntu (downloads, the fixes it needed, the licen
 - `Mod/Settings.cs`: the settings and pushing them into the materials. `Mod/Popup.cs`: the F6 panel (IMGUI; the
   installed plugin's `Update`/`OnGUI` call whichever build installed last, so hot reloads keep working).
 - `unity/`: the Unity project that compiles the shader (`Assets/Editor/BuildBundle.cs` builds it).
+
+## License
+
+MIT (see `LICENSE`). School of Dragons and its assets belong to their owners; this repository contains none of them.
