@@ -2,7 +2,7 @@
   <PropertyGroup>
     <AssemblyName>WaterShader</AssemblyName>
     <RootNamespace>SoDMods.WaterShader</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Description>Realistic water: real waves, reflections, clear shallows and foam on the game's seas and ponds</Description>
   </PropertyGroup>
 

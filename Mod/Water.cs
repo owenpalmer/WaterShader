@@ -20,10 +20,10 @@ namespace SoDMods.WaterShader;
 public static class Water
 {
     internal const string OceanName = "WaterShader ocean";
-    private const string BundleName = "watershader", ShaderName = "WaterShader/Water";
+    private const string BundleName = "watershader", ShaderName = "WaterShader/Water", MaskShaderName = "WaterShader/CharacterDepth";
     private const string UndoKey = "WaterShader.undo";
 
-    private static Shader shader;
+    private static Shader shader, maskShader;
     private static Material sea;
     private static readonly List<Material> ponds = new();
     private static GameObject ocean;
@@ -31,7 +31,7 @@ public static class Water
     private static int waterMask = 1 << 4;
     private static readonly List<Renderer> hidden = new();
     private static readonly List<KeyValuePair<Renderer, Material[]>> swapped = new();
-    private static Texture2D ripples, foam;
+    private static Texture2D ripples, foam, footprint;
     private static RenderTexture sky;
     private static float scanUntil, nextScan;
 
@@ -64,6 +64,7 @@ public static class Water
             Settings.Release();
             Restore();
             Reflection.Destroy();
+            CharacterMask.Destroy();
             Destroy(ripples);
             Destroy(foam);
             shader = null;
@@ -109,6 +110,7 @@ public static class Water
                 hidden.Add(r);
                 r.enabled = false;
                 if (ocean == null) MakeOcean(b.center.y, r.gameObject.layer);
+                SetFootprint();
             }
             else
             {
@@ -121,7 +123,7 @@ public static class Water
         if (found > 0)
         {
             Settings.Push(sea, ponds);
-            Plugin.Log.LogInfo("water replaced: " + State);
+            Plugin.Log.LogInfo("water replaced: " + State + (footprint != null ? " (the sea has holes)" : ""));
         }
         return State;
     }
@@ -154,6 +156,15 @@ public static class Water
         mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
     }
 
+    /// <summary>Our sea only where the game's sea meshes were (some have holes over islands).</summary>
+    private static void SetFootprint()
+    {
+        Destroy(footprint);
+        footprint = Footprint.Build(hidden, out Vector4 rect);
+        sea.SetTexture("_Footprint", footprint != null ? footprint : Texture2D.whiteTexture);
+        sea.SetVector("_FootprintRect", footprint != null ? rect : Vector4.zero);
+    }
+
     private static Material Pond()
     {
         if (ponds.Count > 0) return ponds[0];
@@ -180,12 +191,15 @@ public static class Water
         ocean = null;
         Destroy(sea);
         sea = null;
+        Destroy(footprint);
+        footprint = null;
         foreach (Material m in ponds) Destroy(m);
         ponds.Clear();
         if (sky != null) sky.Release();
         Destroy(sky);
         sky = null;
         Reflection.Release();
+        CharacterMask.Release();
     }
 
     private static void PreCull(Camera cam)
@@ -200,11 +214,21 @@ public static class Water
         if (sea == null || cam.cameraType != CameraType.Game || (cam.cullingMask & waterMask) == 0) return;
         cam.depthTextureMode |= DepthTextureMode.Depth;
         RenderTexture reflection = Settings.Reflections.Value
-            ? Reflection.Render(cam, seaLevel, Settings.WaveReach() + 0.3f, WaterRenderers(), Settings.ReflectionResolution.Value)
+            ? Reflection.Render(cam, seaLevel, ReflectionMargin, WaterRenderers(), Settings.ReflectionResolution.Value)
             : null;
         sea.SetFloat("_PlanarAmount", reflection != null ? 1 : 0);
         if (reflection != null) sea.SetTexture("_ReflectionTex", reflection);
+        RenderTexture characters = CharacterMask.Render(cam, maskShader);
+        Texture mask = characters != null ? characters : Texture2D.blackTexture;
+        sea.SetTexture("_CharacterDepth", mask);
+        foreach (Material m in ponds) if (m != null) m.SetTexture("_CharacterDepth", mask);
     }
+
+    /// <summary>
+    /// How far under the water the reflection still renders (m): just enough for the waves bending the reflection
+    /// (the shader's distortion); deeper, a swimming dragon's body showed in it, above the water.
+    /// </summary>
+    private const float ReflectionMargin = 0.1f;
 
     /// <summary>Everything drawn with our water: the ocean and the ponds.</summary>
     private static IEnumerable<Renderer> WaterRenderers()
@@ -234,7 +258,9 @@ public static class Water
         }
         try
         {
-            Shader found = bundle.LoadAllAssets<Shader>().FirstOrDefault(x => x.name == ShaderName);
+            Shader[] all = bundle.LoadAllAssets<Shader>();
+            Shader found = all.FirstOrDefault(x => x.name == ShaderName);
+            maskShader = all.FirstOrDefault(x => x.name == MaskShaderName);   // without it: no foam-free characters
             if (found == null) problem = ShaderName + " isn't in the bundle";
             else if (!found.isSupported) problem = $"{ShaderName} doesn't run on {SystemInfo.graphicsDeviceType}";
             return problem == null ? found : null;

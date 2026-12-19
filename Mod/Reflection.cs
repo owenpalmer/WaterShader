@@ -22,8 +22,7 @@ internal static class Reflection
     /// Render <paramref name="source"/>'s view mirrored in y = <paramref name="level"/>, without the
     /// <paramref name="water"/> renderers (switched off just for this render: hiding their layer instead would hide
     /// everything else on it, and the sea is on the Default layer with the islands); null if it can't. Geometry down to
-    /// <paramref name="below"/> metres under the water stays in: where a wave rises against a cliff, or bends the
-    /// reflection upwards, the reflection then shows the cliff carrying on, not the sky past its waterline.
+    /// <paramref name="below"/> metres under the water stays in, for the waves bending the reflection.
     /// </summary>
     internal static RenderTexture Render(Camera source, float level, float below, IEnumerable<Renderer> water, float resolution)
     {

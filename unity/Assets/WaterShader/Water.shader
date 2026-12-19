@@ -39,6 +39,9 @@ Shader "WaterShader/Water"
         _WindDir ("Wind direction (xz)", Vector) = (0, 1, 0, 0)
         _SkyCube ("Sky", Cube) = "" {}
         _ReflectionTex ("Planar reflection", 2D) = "black" {}
+        _Footprint ("Sea footprint (where the game had sea)", 2D) = "white" {}
+        _CharacterDepth ("Characters' eye depth (0: none)", 2D) = "black" {}
+        _FootprintRect ("Footprint: corner x, z; 1 / width, 1 / depth (0: none)", Vector) = (0, 0, 0, 0)
     }
 
     SubShader
@@ -69,7 +72,8 @@ Shader "WaterShader/Water"
             float _Clarity, _Refraction, _ReflectionStrength, _PlanarAmount, _ReflectionDistort;
             float _SunGloss, _SunIntensity, _SSS, _DisplaceScale, _FollowCamera, _GridSnap;
             float _DetailScale, _DetailStrength, _RippleSpeed, _FoamScale, _ShoreFoam, _CrestFoam, _CrestFoamStart;
-            sampler2D _NormalTex, _FoamTex, _ReflectionTex, _WaterGrab;
+            sampler2D _NormalTex, _FoamTex, _ReflectionTex, _WaterGrab, _Footprint, _CharacterDepth;
+            float4 _FootprintRect;
             float4 _ReflectionTex_TexelSize;
             samplerCUBE _SkyCube;
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
@@ -144,6 +148,10 @@ Shader "WaterShader/Water"
 
             fixed4 frag (v2f i) : SV_Target
             {
+                // no sea in the holes of the game's own sea mesh (ground below sea level inside an island)
+                if (_FootprintRect.z > 0)
+                    clip(tex2D(_Footprint, (i.grid - _FootprintRect.xy) * _FootprintRect.zw).r - 0.5);
+
                 float t = _Time.y;
                 float2 wind = normalize(_WindDir.xy + float2(0, 1e-4));
                 float footprint = max(length(fwidth(i.grid)), 0.005);
@@ -179,7 +187,17 @@ Shader "WaterShader/Water"
                 float2 down = downClip.xy / downClip.w * float2(0.5, 0.5 * _ProjectionParams.x) + 0.5 - suv;
                 down = down / max(length(down), 1e-5);
                 float2 intoMirror = down * _ReflectionTex_TexelSize.xy * 1.5;
-                float3 planar = tex2D(_ReflectionTex, suv + bend + intoMirror).rgb;
+                // The reflection mirrors the scene in the sea's rest plane, and holds nothing from under the water
+                // (else a dragon's body under the water shows in it, above the water). Where a crest lifts the surface
+                // by h, a mirror there shows what the rest plane's image has 2h lower: look there, or a crest against
+                // a cliff shows the sky past the cliff's waterline. (A trough's mirror image is already in there.)
+                float4 liftClip = mul(UNITY_MATRIX_VP, float4(i.world - float3(0, 2 * max(i.height, 0), 0), 1));
+                float2 ruv = liftClip.xy / liftClip.w * float2(0.5, 0.5 * _ProjectionParams.x) + 0.5;
+                // (capped: right in front of a low camera that step is hundreds of pixels, to the edge of the
+                // reflection, which smeared bright streaks over the near water; 20 m out it's a few dozen at most)
+                float2 lift = ruv - suv;
+                ruv = suv + lift * min(1, 0.03 / max(length(lift), 1e-5));
+                float3 planar = tex2D(_ReflectionTex, ruv + bend + intoMirror).rgb;
                 float3 reflection = lerp(sky, planar, _PlanarAmount) * _ReflectionStrength;
 
                 // --- refraction: the scene behind, bent by the normal, absorbed along the path through the water
@@ -209,11 +227,42 @@ Shader "WaterShader/Water"
 
                 float3 col = lerp(refraction, reflection, fresnel) + sun * glint;
 
-                // --- foam: shallow water at the shore and folding crests, broken up by the foam pattern
-                // only where the scene is behind the water: at the edges of things in front of it (dock planks,
-                // posts) the depth texture can disagree with what's drawn by a pixel, which read as zero depth: a rim
+                // --- foam: shallow water at the shore and folding crests, broken up by the foam pattern.
+                // Not over flat ground: a rock shelf or a beach flattened to the water's height, lying just under the
+                // surface, foamed all over, a white sheet that flickered as the waves crossed it. The ground's slope
+                // comes from the depth texture; beaches and rocks are far steeper than 5 cm per metre.
                 float below = sceneEye - waterEye;
-                float shallow = below > -0.02 ? saturate(1 - max(below, 0) / max(_ShoreFoam, 0.01)) * saturate(_ShoreFoam * 50) : 0;
+                float3 ray = (i.world - _WorldSpaceCameraPos) / waterEye;   // scaled to eye depth 1: affine on screen
+                float3 ground = _WorldSpaceCameraPos + ray * sceneEye;
+                float2 ux = ddx(suv), uy = ddy(suv);
+                float3 rx = ddx(ray), ry = ddy(ray);
+                float eR = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, suv + ux));
+                float eL = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, suv - ux));
+                float eU = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, suv + uy));
+                float eD = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, suv - uy));
+                // the ground's tangents, each from the neighbour on the same surface (not across an edge to
+                // something further back)
+                float3 tx = abs(eR - sceneEye) < abs(sceneEye - eL) ? (ray + rx) * eR - ray * sceneEye : ray * sceneEye - (ray - rx) * eL;
+                float3 ty = abs(eU - sceneEye) < abs(sceneEye - eD) ? (ray + ry) * eU - ray * sceneEye : ray * sceneEye - (ray - ry) * eD;
+                float3 gn = cross(tx, ty);
+                float upness = abs(gn.y) / max(length(gn), 1e-6);
+                float slope = sqrt(saturate(1 - upness * upness)) / max(upness, 1e-3);   // metres up per metre across
+                float steep = smoothstep(0.02, 0.06, slope);
+                // The foot of a cliff standing on flat ground at the water's own height read as a shoreline too (the
+                // surface runs through that sand to it): a dashed foam line above the sand. A few pixels toward the
+                // camera from a real waterline the ground is deeper; from that one it's still level ground.
+                float restY = i.world.y - i.height;
+                float toCam = ddy(waterEye) > 0 ? -4 : 4;
+                float eF = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE(_CameraDepthTexture, suv + uy * toCam));
+                float3 gF = _WorldSpaceCameraPos + (ray + ry * toCam) * eF;
+                steep *= smoothstep(0.005, 0.015, abs(gF.y - restY));
+                // only where the scene is behind the water: at the edges of things in front of it (dock planks,
+                // posts) the depth texture can disagree with what's drawn by a pixel, which read as zero depth: a rim.
+                // And not on characters: a dragon's back or fin just under the surface isn't shore (it foamed white).
+                float charEye = tex2D(_CharacterDepth, suv).r;
+                bool character = charEye > 0 && abs(charEye - sceneEye) < 0.3 + 0.02 * sceneEye;
+                float shallow = below > -0.02 && !character
+                    ? saturate(1 - max(below, 0) / max(_ShoreFoam, 0.01)) * saturate(_ShoreFoam * 50) * steep : 0;
                 float crestFoam = saturate((_CrestFoamStart - J) * 3) * _CrestFoam;
                 float2 fuv = i.grid / _FoamScale;
                 float pattern = (tex2D(_FoamTex, fuv + wind * t * 0.04).r + tex2D(_FoamTex, fuv * 2.7 - wind * t * 0.07).g) * 0.5;
@@ -222,6 +271,12 @@ Shader "WaterShader/Water"
                 col = lerp(col, foamLit, foam);
 
                 UNITY_APPLY_FOG(i.fogCoord, col);
+                // Flat ground at the water's own height (New Berk's lake beach is flattened to exactly the lake's
+                // level) fights the water for every pixel, crawling as you move. Within 2 cm of flat ground (straight
+                // down) the water shows what's behind it, so both look like sand. (Not at a rock face or post: there
+                // those last centimetres are the foam line.)
+                float level = below > -0.02 ? max(saturate((i.world.y - ground.y - 0.005) / 0.015), steep) : 1;
+                col = lerp(tex2D(_WaterGrab, guv).rgb, col, level);
                 return fixed4(col, 1);
             }
             ENDCG

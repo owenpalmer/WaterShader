@@ -8,14 +8,18 @@ and foam.
   actually move the surface; each wave fades out where the grid gets too coarse for it. Normals are computed per
   pixel from every wave, plus two drifting ripple layers.
 - **Reflection**: the scene mirrored in the sea (a second camera, a quarter of the screen's resolution by default), or the sky alone,
-  mixed by Fresnel: strong at grazing angles, weak looking straight down.
+  mixed by Fresnel: strong at grazing angles, weak looking straight down. Nothing under the water shows in it (a
+  swimming dragon's body used to).
 - **Refraction and colour**: what's under the water, bent by the waves and absorbed per colour over the distance the
   light travels through the water (red first), so shallows are clear and turquoise and depth fades to deep blue.
 - **Light**: a sharp sun glint, and sunlight glowing through crests when you look towards the sun.
-- **Foam** where the water is shallow (shores, rocks, dock posts) and where crests bunch up.
+- **Foam** where the water is shallow (shores, rocks, dock posts) and where crests bunch up. Ground lying flat just
+  under the surface (a rock shelf, a flattened beach) doesn't foam, only its edges; nor do dragons and players in the
+  water.
 
 The game's water is the AQUAS asset's shader; the mod finds every renderer with an AQUAS material: the sea (flat and
-over 1 km wide) is hidden and replaced at the same height, smaller water (ponds) keeps its mesh with a calmer
+over 1 km wide) is hidden and replaced at the same height, except where the game's sea mesh had holes (islands with
+ground below sea level, like Impossible Island's cenote, stay dry); smaller water (ponds) keeps its mesh with a calmer
 material. Switching the mod off in the Mods tab (with [ModSettings](https://github.com/owenpalmer/ModSettings))
 puts the game's water back.
 
@@ -31,7 +35,7 @@ You need the SoDOff School of Dragons client on Windows (or Linux with Wine).
    won't load.
 2. Download **`WaterShader.dll`** from this repository's [Releases](../../releases) and put it in `BepInEx/plugins/`
    in the game's folder. It needs nothing else.
-3. Start the game. To check it loaded: `BepInEx/LogOutput.log` has `Loading [WaterShader 0.1.0]`, and later
+3. Start the game. To check it loaded: `BepInEx/LogOutput.log` has `Loading [WaterShader 0.1.1]`, and later
    `water replaced: sea: ...` once you're in a world with a sea.
 
 **Uninstall**: delete `BepInEx/plugins/WaterShader.dll`. Its settings stay in
@@ -85,6 +89,8 @@ Setting up the editor on a new Ubuntu (downloads, the fixes it needed, the licen
 ## Code
 
 - `Mod/Water.cs`: finding and replacing the water, the per-camera work (depth texture, reflection), install/undo.
+- `Mod/Footprint.cs`: where the game had sea, from its own (hidden) sea meshes, so islands' holes stay dry.
+  `Mod/CharacterMask.cs` (with `CharacterDepth.shader`): where the characters are on screen, so they don't foam.
 - `Mod/OceanGrid.cs`: the sea's camera-following grid. `Mod/Waves.cs`: the wave set. `Mod/Reflection.cs`: planar
   reflection camera and the sky cubemap. `Mod/Textures.cs`: ripple and foam textures, generated at startup.
 - `Mod/Settings.cs`: the settings and pushing them into the materials. `Mod/Popup.cs`: the F6 panel (IMGUI; the
