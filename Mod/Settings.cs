@@ -12,7 +12,8 @@ namespace SoDMods.WaterShader;
 internal static class Settings
 {
     internal static ConfigEntry<float> WaveHeight, SwellLength, Choppiness, WindDirection, Ripples, Brightness, Hue,
-        Clarity, Refraction, ReflectionStrength, SunGlint, CrestGlow, ShoreFoam, CrestFoam, ReflectionResolution;
+        Clarity, Refraction, ReflectionStrength, SunGlint, CrestGlow, ShoreFoam, CrestFoam, ReflectionResolution,
+        RippleSize, FaceOnShine, ShineFalloff, WaveTilt, GlintSharpness, ReflectionWobble;
     internal static ConfigEntry<bool> Reflections;
     internal static ConfigEntry<KeyboardShortcut> PopupKey;
     /// <summary>Everything "Reset defaults" resets (not the key).</summary>
@@ -36,18 +37,24 @@ internal static class Settings
         Choppiness = Range(cfg, "Waves", "Choppiness", 0.35f, 0f, 1.5f, "How sharp the crests are (above 1 they start to fold and foam)");
         WindDirection = Range(cfg, "Waves", "Wind direction", 175f, 0f, 360f, "Where the waves come from, in degrees (0: north)");
         Ripples = Range(cfg, "Waves", "Ripples", 0.27f, 0f, 2f, "Small wind ripples on top of the waves");
-        Brightness = Range(cfg, "Look", "Brightness", 1.63f, 0.3f, 2.5f, "How light the deep water is");
-        Hue = Range(cfg, "Look", "Blue to green", 0.43f, 0f, 1f, "Colour of deep water: 0 blue, 1 green");
-        Clarity = Range(cfg, "Look", "Clarity", 0.49f, 0.1f, 4f, "How far you can see into the water");
-        Refraction = Range(cfg, "Look", "Refraction", 0.093f, 0f, 0.15f, "How much the waves bend what's below");
-        ReflectionStrength = Range(cfg, "Look", "Reflection", 1f, 0f, 1.5f, "How strongly the water reflects (it always reflects most at low angles)");
-        SunGlint = Range(cfg, "Look", "Sun glint", 0.97f, 0f, 20f, "Brightness of the sun's reflection");
+        RippleSize = Range(cfg, "Waves", "Ripple size", 6f, 1f, 20f, "How big the ripple pattern is (metres; ponds use a third of it)");
+        Brightness = Range(cfg, "Look", "Brightness", 2f, 0.3f, 2.5f, "How light the deep water is");
+        Hue = Range(cfg, "Look", "Blue to green", 0.4f, 0f, 1f, "Colour of deep water: 0 blue, 1 green");
+        Clarity = Range(cfg, "Look", "Clarity", 1.17f, 0.1f, 4f, "How far you can see into the water");
+        Refraction = Range(cfg, "Look", "Refraction", 0.069f, 0f, 0.15f, "How much the waves bend what's below");
+        ReflectionStrength = Range(cfg, "Look", "Reflection", 0.36f, 0f, 1.5f, "How strongly the water reflects (it always reflects most at low angles)");
+        SunGlint = Range(cfg, "Look", "Sun glint", 10.6f, 0f, 20f, "Brightness of the sun's reflection");
         CrestGlow = Range(cfg, "Look", "Crest glow", 2f, 0f, 3f, "Sunlight through the wave crests when you look towards the sun");
-        ShoreFoam = Range(cfg, "Foam", "Shore foam", 0.08f, 0f, 4f, "Water shallower than this (metres) foams against the shore and rocks");
-        CrestFoam = Range(cfg, "Foam", "Crest foam", 0.72f, 0f, 2f, "Foam where crests bunch up");
+        FaceOnShine = Range(cfg, "Shine", "Shine looking down", 0.11f, 0f, 0.4f, "How much the water reflects when you look straight down at it (real water: 0.02); raise it so wave faces turned towards you aren't matte");
+        ShineFalloff = Range(cfg, "Shine", "Shine falloff", 2.8f, 1f, 8f, "How suddenly the water turns shiny towards low angles (real water: 5); lower is a gentler change, fewer shiny and matte patches");
+        WaveTilt = Range(cfg, "Shine", "Wave tilt in shine", 0.27f, 0f, 1f, "How much the waves tilt the reflection (1: fully); lower evens out the shiny and matte patches across the waves");
+        GlintSharpness = Range(cfg, "Shine", "Glint sharpness", 325f, 32f, 4096f, "How tight the sun's reflection is: low is a broad soft sheen, high tiny sparkles");
+        ReflectionWobble = Range(cfg, "Shine", "Reflection wobble", 1.5f, 0f, 2f, "How far the waves bend the scene's reflection (metres)");
+        ShoreFoam = Range(cfg, "Foam", "Shore foam", 4f, 0f, 4f, "Water shallower than this (metres) foams against the shore and rocks");
+        CrestFoam = Range(cfg, "Foam", "Crest foam", 0.75f, 0f, 2f, "Foam where crests bunch up");
         Reflections = cfg.Bind("Reflections", "Reflect the scene", true, "Islands, ships and dragons reflect in the sea (renders the scene a second time; off: sky only)");
         Look.Add(Reflections);
-        ReflectionResolution = Range(cfg, "Reflections", "Reflection resolution", 0.25f, 0.25f, 1f, "Of the screen's resolution");
+        ReflectionResolution = Range(cfg, "Reflections", "Reflection resolution", 0.43f, 0.25f, 1f, "Of the screen's resolution");
         PopupKey = cfg.Bind("Popup", "Water popup key", new KeyboardShortcut(KeyCode.F6), "Opens and closes the water controls over the game");
     }
 
@@ -96,8 +103,8 @@ internal static class Settings
         Waves.Make(WaveHeight.Value, Choppiness.Value, wind, SwellLength.Value, 1.2f, 1, seaA, seaB);
         Waves.Make(WaveHeight.Value * 0.25f, Choppiness.Value * 0.5f, wind, 3f, 0.25f, 2, pondA, pondB);
         Vector4 windDir = new(Mathf.Sin(wind * Mathf.Deg2Rad), Mathf.Cos(wind * Mathf.Deg2Rad), 0, 0);
-        if (sea != null) Apply(sea, seaA, seaB, windDir);
-        foreach (Material m in ponds) if (m != null) Apply(m, pondA, pondB, windDir);
+        if (sea != null) { Apply(sea, seaA, seaB, windDir); sea.SetFloat("_DetailScale", RippleSize.Value); }
+        foreach (Material m in ponds) if (m != null) { Apply(m, pondA, pondB, windDir); m.SetFloat("_DetailScale", RippleSize.Value / 3); }
     }
 
     private static void Apply(Material m, Vector4[] a, Vector4[] b, Vector4 wind)
@@ -113,6 +120,11 @@ internal static class Settings
         m.SetFloat("_SunIntensity", SunGlint.Value);
         m.SetFloat("_SSS", CrestGlow.Value);
         m.SetFloat("_ShoreFoam", ShoreFoam.Value);
+        m.SetFloat("_FresnelBase", FaceOnShine.Value);
+        m.SetFloat("_FresnelPower", ShineFalloff.Value);
+        m.SetFloat("_ReflectWaves", WaveTilt.Value);
+        m.SetFloat("_SunGloss", GlintSharpness.Value);
+        m.SetFloat("_ReflectionDistort", ReflectionWobble.Value);
         m.SetFloat("_CrestFoam", CrestFoam.Value);
     }
 }

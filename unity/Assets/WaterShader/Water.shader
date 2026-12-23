@@ -20,6 +20,9 @@ Shader "WaterShader/Water"
         _ReflectionStrength ("Reflection", Range(0, 1.5)) = 1
         _PlanarAmount ("Planar reflection", Range(0, 1)) = 0
         _ReflectionDistort ("Reflection distortion (m)", Range(0, 2)) = 0.4
+        _FresnelBase ("Reflection looking straight down", Range(0, 1)) = 0.02
+        _FresnelPower ("Fresnel falloff", Range(0.5, 8)) = 5
+        _ReflectWaves ("Wave tilt in the reflection", Range(0, 1)) = 1
         _SunGloss ("Sun gloss", Range(16, 4096)) = 1200
         _SunIntensity ("Sun glint", Range(0, 20)) = 5
         _SSS ("Crest glow", Range(0, 3)) = 0.8
@@ -70,6 +73,7 @@ Shader "WaterShader/Water"
 
             float4 _DeepColor, _ScatterColor, _Absorption, _FoamColor, _WindDir;
             float _Clarity, _Refraction, _ReflectionStrength, _PlanarAmount, _ReflectionDistort;
+            float _FresnelBase, _FresnelPower, _ReflectWaves;
             float _SunGloss, _SunIntensity, _SSS, _DisplaceScale, _FollowCamera, _GridSnap;
             float _DetailScale, _DetailStrength, _RippleSpeed, _FoamScale, _ShoreFoam, _CrestFoam, _CrestFoamStart;
             sampler2D _NormalTex, _FoamTex, _ReflectionTex, _WaterGrab, _Footprint, _CharacterDepth;
@@ -169,15 +173,20 @@ Shader "WaterShader/Water"
                 float3 sun = _LightColor0.rgb;
                 float3 ambient = ShadeSH9(float4(0, 1, 0, 1));
                 float NdotV = saturate(dot(N, V));
-                float fresnel = 0.02 + 0.98 * pow(1 - NdotV, 5);
+                // Reflection and Fresnel see the waves tilted by _ReflectWaves (1: fully). At grazing angles each wave
+                // face is either turned away (reflects almost everything: shiny) or towards you (almost see-through):
+                // flattening the normal here, or a softer falloff, evens out those patches.
+                float3 Nr = normalize(lerp(float3(0, 1, 0), N, _ReflectWaves));
+                float fresnel = _FresnelBase + (1 - _FresnelBase) * pow(1 - saturate(dot(Nr, V)), _FresnelPower);
 
                 // --- reflection
-                float3 R = reflect(-V, N);
+                float3 R = reflect(-V, Nr);
                 R.y = abs(R.y);
                 float3 sky = texCUBElod(_SkyCube, float4(R, saturate(footprint) * 4)).rgb;
                 float2 suv = i.screen.xy / i.screen.w;
                 // the waves bend the reflection by a distance in the world (not a fraction of the screen, which far
                 // away is metres: it pulled the sky above the waterline in the reflection onto the shore of distant cliffs)
+                // (the full wave normal, whatever _ReflectWaves is: through Nr the bend all but vanished)
                 float2 bend = N.xz * _ReflectionDistort * 0.5 * float2(unity_CameraProjection._m00, unity_CameraProjection._m11) / max(i.screen.w, 0.5);
                 // The reflection is rendered at a fraction of the screen's resolution. Where something stands in the
                 // water, its mirror image starts at the waterline and above that the reflection holds sky (what's under

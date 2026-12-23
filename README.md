@@ -50,9 +50,13 @@ applies while you drag, so you can watch the water change. With
 [ModSettings](https://github.com/owenpalmer/ModSettings), its Mods tab shows the same settings; without it, they're in
 `BepInEx/config/sodmods.watershader.cfg`.
 
-- Waves: height, swell length (the longest waves), choppiness, wind direction, ripples.
+- Waves: height, swell length (the longest waves), choppiness, wind direction, ripples, ripple size.
 - Colour: brightness and blue-to-green of the deep water, clarity, refraction.
 - Light: reflection strength, sun glint, crest glow (sunlight through the crests).
+- Shine: how much the water reflects looking straight down, how suddenly it turns shiny towards low angles (Fresnel
+  falloff), how much the waves tilt the reflection, glint sharpness, reflection wobble. Looking low across the swell,
+  wave faces turned away from you reflect nearly everything and faces turned towards you are nearly see-through: with
+  the waves fully tilting the reflection that showed as shiny and matte patches, so by default they tilt it a quarter.
 - Foam: shore foam depth, crest foam.
 - Reflections: reflect the scene (off is cheaper: sky only), resolution. Reset defaults.
 

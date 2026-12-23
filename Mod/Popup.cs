@@ -97,6 +97,7 @@ internal static class Popup
         Slider(Settings.Choppiness, "Choppiness", v => v.ToString("0.00"));
         Slider(Settings.WindDirection, "Wind direction", v => $"{v:0}°");
         Slider(Settings.Ripples, "Ripples", v => v.ToString("0.00"));
+        Slider(Settings.RippleSize, "Ripple size", v => $"{v:0.0} m");
         Heading("Colour");
         Slider(Settings.Brightness, "Brightness", v => v.ToString("0.00"));
         Slider(Settings.Hue, "Blue ↔ green", v => v.ToString("0.00"));
@@ -106,6 +107,12 @@ internal static class Popup
         Slider(Settings.ReflectionStrength, "Reflection", v => v.ToString("0.00"));
         Slider(Settings.SunGlint, "Sun glint", v => v.ToString("0.0"));
         Slider(Settings.CrestGlow, "Crest glow", v => v.ToString("0.00"));
+        Heading("Shine");
+        Slider(Settings.FaceOnShine, "Shine looking down", v => v.ToString("0.00"));
+        Slider(Settings.ShineFalloff, "Shine falloff", v => v.ToString("0.0"));
+        Slider(Settings.WaveTilt, "Wave tilt in shine", v => v.ToString("0.00"));
+        Slider(Settings.GlintSharpness, "Glint sharpness", v => v.ToString("0"));
+        Slider(Settings.ReflectionWobble, "Reflection wobble", v => $"{v:0.00} m");
         Heading("Foam");
         Slider(Settings.ShoreFoam, "Shore foam", v => $"{v:0.0} m");
         Slider(Settings.CrestFoam, "Crest foam", v => v.ToString("0.00"));
