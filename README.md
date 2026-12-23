@@ -13,6 +13,9 @@ and foam.
 - **Refraction and colour**: what's under the water, bent by the waves and absorbed per colour over the distance the
   light travels through the water (red first), so shallows are clear and turquoise and depth fades to deep blue.
 - **Light**: a sharp sun glint, and sunlight glowing through crests when you look towards the sun.
+- **From below**: with the camera under the sea (the [Diving](../Diving) mod sets `_Underwater` on the material), a
+  second pass draws the surface's underside: the sky and sun through the rippling window overhead, and outside it
+  the water below mirrored, as real water does.
 - **Foam** where the water is shallow (shores, rocks, dock posts) and where crests bunch up. Ground lying flat just
   under the surface (a rock shelf, a flattened beach) doesn't foam, only its edges; nor do dragons and players in the
   water.

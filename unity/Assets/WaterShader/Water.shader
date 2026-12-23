@@ -8,6 +8,9 @@
 // Colour: Fresnel blend of reflection (planar camera, or the sky cubemap) and refraction (the grabbed scene behind,
 // absorbed per colour channel over the distance the light travels through water, from the depth texture), plus sun
 // glint, light through wave crests, and foam at the shore and on folding crests.
+// From below (_Underwater set by C#, e.g. the Diving mod while the camera is under the sea): a second pass draws the
+// surface's underside: the sky and the sun through Snell's window, rippled by the waves, and outside it the surface
+// mirrors the water below (total internal reflection). The scene's fog, murky while under water, does the rest.
 Shader "WaterShader/Water"
 {
     Properties
@@ -45,6 +48,7 @@ Shader "WaterShader/Water"
         _Footprint ("Sea footprint (where the game had sea)", 2D) = "white" {}
         _CharacterDepth ("Characters' eye depth (0: none)", 2D) = "black" {}
         _FootprintRect ("Footprint: corner x, z; 1 / width, 1 / depth (0: none)", Vector) = (0, 0, 0, 0)
+        _Underwater ("Camera under water (draws the underside)", Float) = 0
     }
 
     SubShader
@@ -53,17 +57,7 @@ Shader "WaterShader/Water"
 
         GrabPass { "_WaterGrab" }
 
-        Pass
-        {
-            Tags { "LightMode"="ForwardBase" }
-            ZWrite On
-            Cull Back
-
-            CGPROGRAM
-            #pragma vertex vert
-            #pragma fragment frag
-            #pragma target 4.0
-            #pragma multi_compile_fog
+        CGINCLUDE
             #include "UnityCG.cginc"
             #include "UnityLightingCommon.cginc"
 
@@ -78,6 +72,7 @@ Shader "WaterShader/Water"
             float _DetailScale, _DetailStrength, _RippleSpeed, _FoamScale, _ShoreFoam, _CrestFoam, _CrestFoamStart;
             sampler2D _NormalTex, _FoamTex, _ReflectionTex, _WaterGrab, _Footprint, _CharacterDepth;
             float4 _FootprintRect;
+            float _Underwater;
             float4 _ReflectionTex_TexelSize;
             samplerCUBE _SkyCube;
             UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture);
@@ -150,6 +145,19 @@ Shader "WaterShader/Water"
                 return normalize(cross(tz, tx));
             }
 
+        ENDCG
+
+        Pass
+        {
+            Tags { "LightMode"="ForwardBase" }
+            ZWrite On
+            Cull Back
+
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma target 4.0
+            #pragma multi_compile_fog
             fixed4 frag (v2f i) : SV_Target
             {
                 // no sea in the holes of the game's own sea mesh (ground below sea level inside an island)
@@ -286,6 +294,60 @@ Shader "WaterShader/Water"
                 // those last centimetres are the foam line.)
                 float level = below > -0.02 ? max(saturate((i.world.y - ground.y - 0.005) / 0.015), steep) : 1;
                 col = lerp(tex2D(_WaterGrab, guv).rgb, col, level);
+                return fixed4(col, 1);
+            }
+            ENDCG
+        }
+
+        // The underside, seen from under water
+        Pass
+        {
+            Tags { "LightMode"="ForwardBase" }
+            ZWrite On
+            Cull Front
+
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment under
+            #pragma target 4.0
+            #pragma multi_compile_fog
+
+            fixed4 under (v2f i) : SV_Target
+            {
+                if (_Underwater < 0.5) discard;
+                if (_FootprintRect.z > 0)
+                    clip(tex2D(_Footprint, (i.grid - _FootprintRect.xy) * _FootprintRect.zw).r - 0.5);
+                float t = _Time.y;
+                float2 wind = normalize(_WindDir.xy + float2(0, 1e-4));
+                float footprint = max(length(fwidth(i.grid)), 0.005);
+                float J;
+                float3 N = WaveNormal(i.grid, footprint, J);
+                float2 r1 = tex2D(_NormalTex, (i.grid + wind * t * _RippleSpeed) / _DetailScale).rg * 2 - 1;
+                float2 r2 = tex2D(_NormalTex, (i.grid.yx * float2(1, -1) + wind * t * _RippleSpeed * 0.6) / (_DetailScale * 2.3)).rg * 2 - 1;
+                float rippleFade = _DetailStrength * saturate(1.5 - footprint / _DetailScale * 4);
+                N = normalize(N + float3(r1.x + r2.x * 0.8, 0, r1.y + r2.y * 0.8) * rippleFade);
+
+                float3 I = normalize(i.world - _WorldSpaceCameraPos);   // looking up at the surface
+                float3 T = refract(I, -N, 1.333);                       // out into the air (water to air); zero past the critical angle
+                float3 L = normalize(_WorldSpaceLightPos0.xyz);
+                float3 murk = unity_FogColor.rgb;
+                // outside the window the surface mirrors the water below: the murk, a little darker
+                float3 col = murk * 0.8;
+                if (dot(T, T) > 0.01)
+                {
+                    float cosI = saturate(dot(-I, -N));
+                    float cosT = saturate(dot(T, N));
+                    // Fresnel (Schlick on the larger angle): the window's edge turns to mirror
+                    float reflectance = 0.02 + 0.98 * pow(1 - min(cosI, cosT), 5);
+                    float3 sky = texCUBElod(_SkyCube, float4(T, 2)).rgb;
+                    // the sun through the rippled surface: a sharp core and a wide glow
+                    float sunDot = saturate(dot(T, L));
+                    float3 sunLight = _LightColor0.rgb * (pow(sunDot, 600) * _SunIntensity * 4 + pow(sunDot, 12) * 0.6) * saturate(L.y * 4);
+                    // light comes down through the water: tint the window by what it travelled through
+                    float3 window = (sky + sunLight) * lerp(float3(1, 1, 1), _ScatterColor.rgb * 2, 0.35);
+                    col = lerp(window, col, reflectance);
+                }
+                UNITY_APPLY_FOG(i.fogCoord, col);
                 return fixed4(col, 1);
             }
             ENDCG
