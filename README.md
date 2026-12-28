@@ -13,7 +13,7 @@ and foam.
 - **Refraction and colour**: what's under the water, bent by the waves and absorbed per colour over the distance the
   light travels through the water (red first), so shallows are clear and turquoise and depth fades to deep blue.
 - **Light**: a sharp sun glint, and sunlight glowing through crests when you look towards the sun.
-- **From below**: with the camera under the sea (the [Diving](../Diving) mod sets `_Underwater` on the material), a
+- **From below**: with the camera under the sea (the [Diving](https://github.com/owenpalmer/Diving) mod sets `_Underwater` on the material), a
   second pass draws the surface's underside: the sky and sun through the rippling window overhead, and outside it
   the water below mirrored, as real water does.
 - **Foam** where the water is shallow (shores, rocks, dock posts) and where crests bunch up. Ground lying flat just
@@ -38,7 +38,7 @@ You need the SoDOff School of Dragons client on Windows (or Linux with Wine).
    won't load.
 2. Download **`WaterShader.dll`** from this repository's [Releases](../../releases) and put it in `BepInEx/plugins/`
    in the game's folder. It needs nothing else.
-3. Start the game. To check it loaded: `BepInEx/LogOutput.log` has `Loading [WaterShader 0.1.1]`, and later
+3. Start the game. To check it loaded: `BepInEx/LogOutput.log` has `Loading [WaterShader 0.2.0]`, and later
    `water replaced: sea: ...` once you're in a world with a sea.
 
 **Uninstall**: delete `BepInEx/plugins/WaterShader.dll`. Its settings stay in

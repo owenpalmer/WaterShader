@@ -14,7 +14,7 @@ public class Plugin : BaseUnityPlugin
 {
     public const string Guid = "sodmods.watershader";
     public const string Name = "WaterShader";
-    public const string Version = "0.1.1";
+    public const string Version = "0.2.0";
 
     private static ManualLogSource log;
     /// <summary>Works in a hot-reloaded copy too (whose Awake never runs).</summary>
